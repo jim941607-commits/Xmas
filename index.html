@@ -105,12 +105,19 @@
             transition: opacity 0.2s ease;
         }
 
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
         .btn {
             background: linear-gradient(135deg, #e63946, #c1121f);
             color: #fff;
             border: none;
-            padding: 14px 28px;
-            font-size: 1.05rem;
+            padding: 14px 24px;
+            font-size: 1rem;
             font-weight: bold;
             border-radius: 50px;
             cursor: pointer;
@@ -118,9 +125,18 @@
             transition: transform 0.15s, box-shadow 0.15s;
         }
 
+        .btn-music {
+            background: linear-gradient(135deg, #2b9348, #1b6b32);
+            box-shadow: 0 6px 20px rgba(43, 147, 72, 0.4);
+        }
+
         .btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 10px 25px rgba(230, 57, 70, 0.6);
+        }
+
+        .btn-music:hover {
+            box-shadow: 0 10px 25px rgba(43, 147, 72, 0.55);
         }
 
         .btn:active {
@@ -148,7 +164,10 @@
             撳下面粒掣，抽取你嘅專屬聖誕祝福 ✨
         </div>
 
-        <button class="btn" id="wishBtn">打開聖誕禮物</button>
+        <div class="btn-group">
+            <button class="btn" id="wishBtn" type="button">打開聖誕禮物</button>
+            <button class="btn btn-music" id="musicBtn" type="button">播放音樂 🎵</button>
+        </div>
 
         <div class="footer">
             From Chun Wai · Built with HTML/CSS/JS
@@ -223,7 +242,7 @@
         renderTree();
         setInterval(renderTree, 600);
 
-        // 3. 隨機祝福語（按名有少量專屬開場，再接隨機句）
+        // 3. 隨機祝福語（按名有專屬開場，再接隨機句）
         const specialWishes = {
             KIWI: "KIWI 聖誕快樂！記住返學同出街都要保暖，唔好成日凍親 🤍"
         };
@@ -269,7 +288,72 @@
             wishBtn.textContent = "再抽一句祝福";
         });
 
-        // 4. 飄雪動畫
+        // 4. 免費內建聖誕音樂盒 (Web Audio API - Jingle Bells)
+        let audioCtx = null;
+        let musicTimer = null;
+        let isPlaying = false;
+        const musicBtn = document.getElementById('musicBtn');
+
+        // [音符頻率 Hz, 拍子長度 秒]
+        const melody = [
+            [659.25, 0.35], [659.25, 0.35], [659.25, 0.7],
+            [659.25, 0.35], [659.25, 0.35], [659.25, 0.7],
+            [659.25, 0.35], [783.99, 0.35], [523.25, 0.45], [587.33, 0.25], [659.25, 0.9],
+            [698.46, 0.35], [698.46, 0.35], [698.46, 0.45], [698.46, 0.25],
+            [698.46, 0.35], [659.25, 0.35], [659.25, 0.35], [659.25, 0.2], [659.25, 0.2],
+            [659.25, 0.35], [587.33, 0.35], [587.33, 0.35], [659.25, 0.35], [587.33, 0.7], [783.99, 0.7]
+        ];
+
+        function playNote(freq, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+
+            gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.08, audioCtx.currentTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function startMusic() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            let step = 0;
+            isPlaying = true;
+            musicBtn.textContent = '靜音 🔇';
+
+            function tick() {
+                if (!isPlaying) return;
+                const [freq, dur] = melody[step % melody.length];
+                playNote(freq, dur);
+                step++;
+                musicTimer = setTimeout(tick, dur * 1000);
+            }
+            tick();
+        }
+
+        function stopMusic() {
+            isPlaying = false;
+            clearTimeout(musicTimer);
+            musicBtn.textContent = '播放音樂 🎵';
+        }
+
+        musicBtn.addEventListener('click', () => {
+            if (isPlaying) stopMusic();
+            else startMusic();
+        });
+
+        // 5. 飄雪動畫
         const canvas = document.getElementById('snowCanvas');
         const ctx = canvas.getContext('2d');
         let width, height;

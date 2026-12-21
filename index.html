@@ -16,7 +16,7 @@
             color: #fff;
             font-family: "PingFang HK", "Microsoft JhengHei", sans-serif;
             min-height: 100vh;
-            overflow: hidden;
+            overflow-x: hidden;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -26,7 +26,6 @@
             padding: 20px;
         }
 
-        /* 飄雪畫布 */
         #snowCanvas {
             position: fixed;
             top: 0;
@@ -37,7 +36,6 @@
             z-index: 1;
         }
 
-        /* 主卡片 */
         .card {
             position: relative;
             z-index: 2;
@@ -52,7 +50,6 @@
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
         }
 
-        /* 聖誕樹 */
         .tree-container {
             font-family: monospace;
             font-size: 16px;
@@ -78,12 +75,12 @@
             to { transform: scale(1.2); text-shadow: 0 0 25px #ffea00; }
         }
 
-        /* 標題與文字 */
         h1 {
             font-size: 1.8rem;
             margin-bottom: 8px;
             color: #ffd166;
             text-shadow: 0 2px 10px rgba(255, 209, 102, 0.3);
+            word-break: break-word;
         }
 
         .subtitle {
@@ -93,7 +90,6 @@
             letter-spacing: 1px;
         }
 
-        /* 祝福語顯示區 */
         .wish-box {
             background: rgba(0, 0, 0, 0.25);
             border-radius: 14px;
@@ -106,10 +102,9 @@
             line-height: 1.5;
             margin-bottom: 24px;
             border: 1px dashed rgba(255, 255, 255, 0.25);
-            transition: all 0.3s ease;
+            transition: opacity 0.2s ease;
         }
 
-        /* 按鈕 */
         .btn {
             background: linear-gradient(135deg, #e63946, #c1121f);
             color: #fff;
@@ -145,7 +140,7 @@
 
     <div class="card">
         <div class="tree-container" id="tree"></div>
-        
+
         <h1 id="greetingTitle">祝你聖誕快樂！</h1>
         <p class="subtitle">Merry Christmas 2026</p>
 
@@ -161,16 +156,34 @@
     </div>
 
     <script>
-        // 1. 讀取 URL 參數 (?name=xxx)
-        const urlParams = new URLSearchParams(window.location.search);
-        const friendName = urlParams.get('name');
-        const greetingTitle = document.getElementById('greetingTitle');
+        // 1. 安全讀取 URL 參數（支援 ?name=xxx 同埋尾段冇斜線嘅 fallback）
+        function getTargetName() {
+            const params = new URLSearchParams(window.location.search);
+            let name = params.get('name');
 
-        if (friendName && friendName.trim() !== '') {
-            greetingTitle.textContent = `祝 ${friendName.trim()} 聖誕快樂！`;
+            if (!name && window.location.hash) {
+                const hashQuery = window.location.hash.includes('?')
+                    ? window.location.hash.split('?')[1]
+                    : '';
+                if (hashQuery) {
+                    name = new URLSearchParams(hashQuery).get('name');
+                }
+            }
+
+            if (!name) return '';
+            const cleaned = name.replace(/[<>&"]/g, '').trim();
+            return cleaned.slice(0, 30);
         }
 
-        // 2. 生成會閃燈嘅 ASCII 聖誕樹
+        const friendName = getTargetName();
+        const greetingTitle = document.getElementById('greetingTitle');
+
+        if (friendName) {
+            greetingTitle.textContent = `祝 ${friendName} 聖誕快樂！`;
+            document.title = `祝 ${friendName} 聖誕快樂！`;
+        }
+
+        // 2. 會閃燈嘅聖誕樹
         const treeLines = [
             "      *      ",
             "     ***     ",
@@ -186,9 +199,9 @@
 
         function renderTree() {
             let html = `<div class="star">★</div>`;
-            treeLines.forEach(line => {
+            for (const line of treeLines) {
                 let rowHtml = '<div>';
-                for (let char of line) {
+                for (const char of line) {
                     if (char === '*') {
                         if (Math.random() < 0.35) {
                             const color = lightColors[Math.floor(Math.random() * lightColors.length)];
@@ -204,13 +217,17 @@
                 }
                 rowHtml += '</div>';
                 html += rowHtml;
-            });
+            }
             treeEl.innerHTML = html;
         }
         renderTree();
         setInterval(renderTree, 600);
 
-        // 3. 隨機祝福語（你可以自由修改或加多啲！）
+        // 3. 隨機祝福語（按名有少量專屬開場，再接隨機句）
+        const specialWishes = {
+            KIWI: "KIWI 聖誕快樂！記住返學同出街都要保暖，唔好成日凍親 🤍"
+        };
+
         const wishes = [
             "祝你日日開心、食極唔肥，聖誕快樂！🎄",
             "希望你新一年所有考試、目標都 All Pass！💯",
@@ -224,26 +241,35 @@
         const wishBox = document.getElementById('wishBox');
         const wishBtn = document.getElementById('wishBtn');
         let lastIndex = -1;
+        let firstClick = true;
 
         wishBtn.addEventListener('click', () => {
-            let index;
-            do {
-                index = Math.floor(Math.random() * wishes.length);
-            } while (index === lastIndex && wishes.length > 1);
-            lastIndex = index;
+            let nextText;
+            const upperName = friendName.toUpperCase();
+
+            if (firstClick && specialWishes[upperName]) {
+                nextText = specialWishes[upperName];
+                firstClick = false;
+            } else {
+                let index;
+                do {
+                    index = Math.floor(Math.random() * wishes.length);
+                } while (index === lastIndex && wishes.length > 1);
+                lastIndex = index;
+                nextText = wishes[index];
+            }
 
             wishBox.style.opacity = 0;
             setTimeout(() => {
-                wishBox.textContent = wishes[index];
+                wishBox.textContent = nextText;
                 wishBox.style.opacity = 1;
             }, 150);
 
-            // 撳完即刻閃一次樹燈
             renderTree();
             wishBtn.textContent = "再抽一句祝福";
         });
 
-        // 4. 飄雪動畫 (Canvas)
+        // 4. 飄雪動畫
         const canvas = document.getElementById('snowCanvas');
         const ctx = canvas.getContext('2d');
         let width, height;
@@ -270,7 +296,7 @@
             ctx.clearRect(0, 0, width, height);
             ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
             ctx.beginPath();
-            for (let flake of snowflakes) {
+            for (const flake of snowflakes) {
                 ctx.moveTo(flake.x, flake.y);
                 ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2, true);
             }
@@ -280,7 +306,7 @@
         }
 
         function updateSnow() {
-            for (let flake of snowflakes) {
+            for (const flake of snowflakes) {
                 flake.y += flake.d;
                 flake.x += flake.drift;
 

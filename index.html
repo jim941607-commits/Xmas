@@ -403,6 +403,37 @@
             }
         }
         drawSnow();
+        // 6. 嘗試自動播放；被瀏覽器擋住就喺第一次點擊/觸碰時補播
+        let autoPlayArmed = true;
+
+        function tryAutoPlayOnce() {
+            if (!autoPlayArmed || isPlaying) return;
+            try {
+                startMusic();
+                if (audioCtx && audioCtx.state === 'running') {
+                    autoPlayArmed = false;
+                } else {
+                    stopMusic();
+                }
+            } catch (e) {
+                stopMusic();
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', tryAutoPlayOnce);
+
+        function unlockOnFirstInteraction() {
+            if (!autoPlayArmed) return;
+            autoPlayArmed = false;
+            if (!isPlaying) {
+                startMusic();
+            }
+            document.removeEventListener('pointerdown', unlockOnFirstInteraction);
+            document.removeEventListener('keydown', unlockOnFirstInteraction);
+        }
+
+        document.addEventListener('pointerdown', unlockOnFirstInteraction, { once: true });
+        document.addEventListener('keydown', unlockOnFirstInteraction, { once: true });
     </script>
 </body>
 </html>
